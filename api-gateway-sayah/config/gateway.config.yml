@@ -6,32 +6,47 @@ admin:
   host: localhost
 
 apiEndpoints:
+
   books:
     host: "*"
-    paths: ["/api/books", "/api/books/*"]
-    methods: ["GET", "POST", "PUT", "PATCH", "DELETE"]
+    paths:
+      - "/api/books"
+      - "/api/books/*"
+    methods:
+      - GET
+      - POST
+      - PUT
+      - PATCH
+      - DELETE
+      - OPTIONS
 
-  users:
+  auth:
     host: "*"
-    paths: ["/api/users", "/api/users/*"]
-    methods: ["GET", "POST", "PUT", "PATCH", "DELETE"]
+    paths:
+      - "/api/auth"
+      - "/api/auth/*"
+    methods:
+      - GET
+      - POST
+      - PUT
+      - PATCH
+      - DELETE
+      - OPTIONS
 
   health:
     host: "*"
-    paths: "/health"
-    methods: ["GET"]
-
-  swagger:
-    host: "*"
-    paths: "/api-docs*"
-    methods: ["GET"]
+    paths:
+      - "/health"
+    methods:
+      - GET
 
 serviceEndpoints:
+
   bookService:
     url: "http://localhost:3001"
 
-  userService:
-    url: "http://localhost:3002"
+  authService:
+    url: "http://localhost:3003"
 
 policies:
   - basic-auth
@@ -46,84 +61,68 @@ policies:
   - response-transformer
 
 pipelines:
+
   bookPipeline:
     apiEndpoints:
       - books
+
     policies:
+
       - cors:
           - action:
               origin: "*"
               credentials: true
-              methods: "GET,HEAD,PUT,PATCH,POST,DELETE"
+              methods: "GET,HEAD,PUT,PATCH,POST,DELETE,OPTIONS"
               allowedHeaders: "Content-Type,Authorization"
+
       - log:
           - action:
-              message: "📚 Book Service Request: ${req.method} ${req.url}"
-      - request-transformer:
-          - action:
-              headers:
-                add:
-                  X-Gateway: "'my-api-gateway'"
-                  X-Service: "'book-service'"
+              message: "📚 Book Request ${req.method} ${req.url}"
+
       - proxy:
           - action:
               serviceEndpoint: bookService
               changeOrigin: true
 
-  userPipeline:
+  authPipeline:
     apiEndpoints:
-      - users
+      - auth
+
     policies:
+
       - cors:
           - action:
               origin: "*"
               credentials: true
-              methods: "GET,HEAD,PUT,PATCH,POST,DELETE"
+              methods: "GET,HEAD,PUT,PATCH,POST,DELETE,OPTIONS"
               allowedHeaders: "Content-Type,Authorization"
+
       - log:
           - action:
-              message: "👤 User Service Request: ${req.method} ${req.url}"
-      - request-transformer:
-          - action:
-              headers:
-                add:
-                  X-Gateway: "'my-api-gateway'"
-                  X-Service: "'user-service'"
+              message: "🔐 Auth Request ${req.method} ${req.url}"
+
       - proxy:
           - action:
-              serviceEndpoint: userService
+              serviceEndpoint: authService
               changeOrigin: true
 
   healthPipeline:
     apiEndpoints:
       - health
+
     policies:
+
       - cors:
-      - log:
-          - action:
-              message: "❤ Health check"
+
       - expression:
           - action:
               jscode: |
-                res.json({ 
-                  status: 'healthy', 
-                  timestamp: new Date().toISOString(), 
-                  gateway: 'my-api-gateway', 
-                  services: { 
-                    books: 'http://localhost:3001', 
-                    users: 'http://localhost:3002' 
-                  }, 
-                  documentation: 'http://localhost:8080/api-docs' 
+                res.json({
+                  status: "healthy",
+                  gateway: "api-gateway",
+                  timestamp: new Date().toISOString(),
+                  services: {
+                    books: "http://localhost:3001",
+                    auth: "http://localhost:3003"
+                  }
                 });
-
-  swaggerPipeline:
-    apiEndpoints:
-      - swagger
-    policies:
-      - cors:
-          - action:
-              origin: "*"
-              credentials: true
-      - log:
-          - action:
-              message: "📖 Swagger Documentation Access"
